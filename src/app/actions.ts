@@ -57,3 +57,32 @@ export async function analyzeDistances(prevState: State, formData: FormData): Pr
     return { message: '파일을 처리하거나 거리를 계산하는 중 오류가 발생했습니다. 파일 형식을 확인해주세요.' };
   }
 }
+
+export type ManualStudentInput = {
+  name: string;
+  address: string;
+};
+
+export async function analyzeManualDistances(students: ManualStudentInput[]): Promise<State> {
+  if (!students || students.length === 0) {
+    return { message: '학생 정보를 추가해주세요.' };
+  }
+
+  try {
+    // Simulate calling Google Maps API
+    const studentsWithDistance = students.map(student => {
+      return {
+        name: student.name,
+        address: student.address,
+        // Simulate distance and duration
+        distance: parseFloat((Math.random() * (100 - 10) + 10).toFixed(2)),
+        duration: Math.floor(Math.random() * (180 - 30) + 30)
+      };
+    });
+
+    return { students: studentsWithDistance };
+  } catch (error) {
+    console.error(error);
+    return { message: '거리를 계산하는 중 오류가 발생했습니다.' };
+  }
+}
