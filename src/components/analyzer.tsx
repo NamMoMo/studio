@@ -3,7 +3,7 @@
 import { useActionState, useRef, useEffect, useState } from 'react'
 import { Route, Upload, UserPlus, List, X } from 'lucide-react'
 
-import { analyzeDistances, analyzeManualDistances, type State, type ManualStudentInput } from '@/app/actions'
+import { analyzeDistances, analyzeManualDistances } from '@/app/actions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { DistanceTable } from '@/components/distance-table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from '@/hooks/use-toast'
+import type { State, ManualStudentInput } from '@/app/types'
 
 export function Analyzer() {
   const { toast } = useToast()

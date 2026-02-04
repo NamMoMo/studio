@@ -23,7 +23,9 @@ export function DistanceTable({ students }: { students: Student[] }) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'distance', direction: 'descending' })
 
   const sortedStudents = useMemo(() => {
-    let sortableItems = [...students]
+    let sortableItems = [...students].filter(s => s.distance >= 0) // Exclude errored items from sorting
+    const erroredItems = [...students].filter(s => s.distance < 0)
+
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         if (a[sortConfig.key] < b[sortConfig.key]) {
@@ -35,7 +37,7 @@ export function DistanceTable({ students }: { students: Student[] }) {
         return 0
       })
     }
-    return sortableItems
+    return [...sortableItems, ...erroredItems]; // Show errored items at the bottom
   }, [students, sortConfig])
 
   const requestSort = (key: keyof Student) => {
@@ -52,8 +54,8 @@ export function DistanceTable({ students }: { students: Student[] }) {
     const csvData = sortedStudents.map(s => ({
       '학생 명': s.name,
       '학생 주소지': s.address,
-      '거리 (km)': s.distance,
-      '예상 시간 (분)': s.duration,
+      '거리 (km)': s.distance < 0 ? '계산 오류' : s.distance,
+      '예상 시간 (분)': s.duration < 0 ? '계산 오류' : s.duration,
     }))
     const csv = Papa.unparse(csvData)
     const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' })
@@ -119,11 +121,11 @@ export function DistanceTable({ students }: { students: Student[] }) {
             </TableHeader>
             <TableBody>
               {sortedStudents.map((student, index) => (
-                <TableRow key={`${student.name}-${index}`}>
+                <TableRow key={`${student.name}-${index}`} className={student.distance < 0 ? 'bg-destructive/10' : ''}>
                   <TableCell className="font-medium">{student.name}</TableCell>
                   <TableCell className="text-muted-foreground">{student.address}</TableCell>
-                  <TableCell>{student.distance}</TableCell>
-                  <TableCell className="text-right">{student.duration}</TableCell>
+                  <TableCell>{student.distance < 0 ? '계산 오류' : student.distance}</TableCell>
+                  <TableCell className="text-right">{student.duration < 0 ? '계산 오류' : student.duration}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

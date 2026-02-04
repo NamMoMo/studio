@@ -1,18 +1,8 @@
 'use server'
 
 import * as xlsx from 'xlsx';
-
-export type Student = {
-  name: string;
-  address: string;
-  distance: number; // in kilometers
-  duration: number; // in minutes
-};
-
-export type State = {
-  students?: Student[];
-  message?: string;
-}
+import { calculateDistance } from '@/ai/flows/calculate-distance';
+import type { Student, State, ManualStudentInput } from './types';
 
 export async function analyzeDistances(prevState: State, formData: FormData): Promise<State> {
   const file = formData.get('file') as File;
@@ -32,23 +22,34 @@ export async function analyzeDistances(prevState: State, formData: FormData): Pr
       return { message: '엑셀 파일에 데이터가 없거나 형식이 올바르지 않습니다. "학생 명"과 "학생 주소지" 열이 필요합니다.' };
     }
     
-    // Simulate calling Google Maps API
-    const studentsWithDistance = data.map(row => {
-      // Ensure row is an object with the expected properties before trying to access them
-      if (typeof row === 'object' && row !== null && '학생 명' in row && '학생 주소지' in row) {
-        return {
-          name: row['학생 명'],
-          address: row['학생 주소지'],
-          // Simulate distance and duration
-          distance: parseFloat((Math.random() * (100 - 10) + 10).toFixed(2)),
-          duration: Math.floor(Math.random() * (180 - 30) + 30)
-        };
+    const studentsWithDistancePromises = data.map(async (row) => {
+      if (typeof row === 'object' && row !== null && '학생 명' in row && '학생 주소지' in row && row['학생 주소지']) {
+        try {
+          const { distance, duration } = await calculateDistance({ studentAddress: row['학생 주소지'] });
+          return {
+            name: row['학생 명'],
+            address: row['학생 주소지'],
+            distance: parseFloat(distance.toFixed(2)),
+            duration: Math.round(duration)
+          };
+        } catch (e) {
+            console.error(`Could not calculate distance for ${row['학생 명']}:`, e);
+            return {
+                name: row['학생 명'],
+                address: row['학생 주소지'],
+                distance: -1,
+                duration: -1
+            };
+        }
       }
       return null;
-    }).filter((student): student is Student => student !== null);
+    });
+
+    const studentsWithDistance = (await Promise.all(studentsWithDistancePromises))
+      .filter((student): student is Student => student !== null);
     
     if (studentsWithDistance.length === 0) {
-        return { message: '파일에서 유효한 학생 데이터를 찾을 수 없습니다.' };
+        return { message: '파일에서 유효한 학생 데이터를 찾을 수 없거나 거리 계산에 실패했습니다.' };
     }
 
     return { students: studentsWithDistance };
@@ -58,27 +59,37 @@ export async function analyzeDistances(prevState: State, formData: FormData): Pr
   }
 }
 
-export type ManualStudentInput = {
-  name: string;
-  address: string;
-};
-
 export async function analyzeManualDistances(students: ManualStudentInput[]): Promise<State> {
   if (!students || students.length === 0) {
     return { message: '학생 정보를 추가해주세요.' };
   }
 
   try {
-    // Simulate calling Google Maps API
-    const studentsWithDistance = students.map(student => {
-      return {
-        name: student.name,
-        address: student.address,
-        // Simulate distance and duration
-        distance: parseFloat((Math.random() * (100 - 10) + 10).toFixed(2)),
-        duration: Math.floor(Math.random() * (180 - 30) + 30)
-      };
+    const studentsWithDistancePromises = students.map(async (student) => {
+        try {
+          const { distance, duration } = await calculateDistance({ studentAddress: student.address });
+          return {
+            name: student.name,
+            address: student.address,
+            distance: parseFloat(distance.toFixed(2)),
+            duration: Math.round(duration)
+          };
+        } catch (e) {
+            console.error(`Could not calculate distance for ${student.name}:`, e);
+            return {
+                name: student.name,
+                address: student.address,
+                distance: -1,
+                duration: -1
+            };
+        }
     });
+
+    const studentsWithDistance = await Promise.all(studentsWithDistancePromises);
+
+    if (studentsWithDistance.every(s => s.distance === -1)) {
+       return { message: '모든 학생의 거리 계산에 실패했습니다.' };
+    }
 
     return { students: studentsWithDistance };
   } catch (error) {
